@@ -1,0 +1,47 @@
+services:
+  participant-db:
+    image: mysql:8
+    container_name: participant-db
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: participant_db
+    ports: ["3307:3306"]
+    volumes: [participant-data:/var/lib/mysql]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  event-db:
+    image: mysql:8
+    container_name: event-db
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: event_db
+    ports: ["3308:3306"]
+    volumes: [event-data:/var/lib/mysql]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  logistics-db:
+    image: mysql:8
+    container_name: logistics-db
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: logistics_db
+    ports: ["3309:3306"]
+    volumes: [logistics-data:/var/lib/mysql]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  participant-data:
+  event-data:
+  logistics-data:
