@@ -6,6 +6,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import tn.esprit.events.participant.dto.ParticipantRequest;
 import tn.esprit.events.participant.dto.ParticipantResponse;
+import tn.esprit.events.participant.entity.Tache;
 import tn.esprit.events.participant.service.ParticipantService;
 
 import java.util.List;
@@ -24,8 +25,10 @@ public class ParticipantController {
     }
 
     @GetMapping
-    public List<ParticipantResponse> findAll() {
-        return service.findAll();
+    public List<ParticipantResponse> search(@RequestParam(required = false) String nom,
+                                            @RequestParam(required = false) String prenom,
+                                            @RequestParam(required = false) Tache tache) {
+        return service.search(nom, prenom, tache);
     }
 
     @GetMapping("/{id}")

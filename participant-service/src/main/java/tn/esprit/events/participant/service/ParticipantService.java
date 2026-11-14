@@ -7,6 +7,7 @@ import org.springframework.web.server.ResponseStatusException;
 import tn.esprit.events.participant.dto.ParticipantRequest;
 import tn.esprit.events.participant.dto.ParticipantResponse;
 import tn.esprit.events.participant.entity.Participant;
+import tn.esprit.events.participant.entity.Tache;
 import tn.esprit.events.participant.repository.ParticipantRepository;
 
 import java.util.List;
@@ -26,8 +27,8 @@ public class ParticipantService {
         return toResponse(repository.save(p));
     }
 
-    public List<ParticipantResponse> findAll() {
-        return repository.findAll().stream().map(this::toResponse).toList();
+    public List<ParticipantResponse> search(String nom, String prenom, Tache tache) {
+        return repository.search(nom, prenom, tache).stream().map(this::toResponse).toList();
     }
 
     public ParticipantResponse findById(String id) {
