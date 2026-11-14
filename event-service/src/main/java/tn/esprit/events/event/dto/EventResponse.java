@@ -6,10 +6,10 @@ import java.time.LocalDate;
 import java.util.Set;
 
 public record EventResponse(String id, String description, LocalDate dateDebut,
-                            LocalDate dateFin, double cout, Set<String> participantIds) {
+                            LocalDate dateFin, Set<String> participantIds) {
 
     public static EventResponse from(Event e) {
         return new EventResponse(e.getId(), e.getDescription(), e.getDateDebut(),
-                e.getDateFin(), e.getCout(), e.getParticipantIds());
+                e.getDateFin(), e.getParticipantIds());
     }
 }

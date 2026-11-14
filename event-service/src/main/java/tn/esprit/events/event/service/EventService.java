@@ -62,7 +62,6 @@ public class EventService {
     }
 
     private EventResponse toResponse(Event e) {
-        return new EventResponse(e.getId(), e.getDescription(), e.getDateDebut(),
-                e.getDateFin(), e.getCout(), e.getParticipantIds());
+        return EventResponse.from(e);
     }
 }

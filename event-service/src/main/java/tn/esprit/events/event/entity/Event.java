@@ -22,7 +22,6 @@ public class Event {
     private String description;
     private LocalDate dateDebut;
     private LocalDate dateFin;
-    private double cout;
 
     // ids of Participants, who live in participant-service
     @ElementCollection(fetch = FetchType.EAGER)
