@@ -1,0 +1,25 @@
+server:
+  port: 8080
+
+spring:
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: participant-service
+              uri: lb://participant-service
+              predicates:
+                - Path=/participants/**
+
+            - id: event-service
+              uri: lb://event-service
+              predicates:
+                - Path=/events/**
+
+            # read-only: creating logistics goes through POST /events/{id}/logistics
+            - id: logistics-service
+              uri: lb://logistics-service
+              predicates:
+                - Path=/logistics/**
+                - Method=GET
