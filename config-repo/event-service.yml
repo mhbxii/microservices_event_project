@@ -24,7 +24,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,circuitbreakers,circuitbreakerevents,retries,retryevents,ratelimiters
+        include: health,prometheus,circuitbreakers,circuitbreakerevents,retries,retryevents,ratelimiters
   endpoint:
     health:
       show-details: always
