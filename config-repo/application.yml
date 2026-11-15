@@ -11,4 +11,7 @@ management:
   metrics:
     distribution:
       percentiles-histogram:
-        http.server.requests: true   # enables latency percentiles in Grafana
+        http.server.requests: true
+  tracing:
+    sampling:
+      probability: 1.0      # trace every request (default is only 10%)
