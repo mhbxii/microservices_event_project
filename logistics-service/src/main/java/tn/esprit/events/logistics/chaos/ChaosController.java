@@ -1,0 +1,23 @@
+package tn.esprit.events.logistics.chaos;
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.Map;
+
+@RestController
+@RequestMapping("/logistics/chaos")
+@RequiredArgsConstructor
+public class ChaosController {
+
+    private final ChaosFilter filter;
+
+    @PostMapping("/{mode}")
+    public Map<String, String> set(@PathVariable ChaosFilter.Mode mode) {
+        filter.setMode(mode);
+        return Map.of("chaos", mode.name());
+    }
+}

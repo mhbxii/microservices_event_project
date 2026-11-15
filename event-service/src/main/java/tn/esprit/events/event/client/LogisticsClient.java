@@ -10,7 +10,7 @@ import tn.esprit.events.event.dto.LogisticsClientResponse;
 
 import java.util.List;
 
-@FeignClient(name = "logistics-service")
+@FeignClient(name = "logistics-service", url = "${clients.logistics.url:}")
 public interface LogisticsClient {
 
     @PostMapping("/logistics")

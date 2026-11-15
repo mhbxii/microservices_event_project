@@ -8,7 +8,7 @@ import tn.esprit.events.event.dto.ParticipantClientResponse;
 
 import java.util.List;
 
-@FeignClient(name = "participant-service")   // name registered in Eureka
+@FeignClient(name = "participant-service", url = "${clients.participant.url:}")
 public interface ParticipantClient {
 
     @GetMapping("/participants/{id}")

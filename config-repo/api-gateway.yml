@@ -23,3 +23,20 @@ spring:
               predicates:
                 - Path=/logistics/**
                 - Method=GET
+
+            # --- ops routes used by the resilience console (dev only) ---
+            - id: event-circuitbreakers
+              uri: lb://event-service
+              predicates:
+                - Path=/_ops/event/circuitbreakers
+                - Method=GET
+              filters:
+                - SetPath=/actuator/circuitbreakers
+
+            - id: logistics-chaos
+              uri: lb://logistics-service
+              predicates:
+                - Path=/_ops/logistics/chaos/**
+                - Method=POST
+              filters:
+                - RewritePath=/_ops/logistics/chaos/(?<mode>.*), /logistics/chaos/$\{mode}

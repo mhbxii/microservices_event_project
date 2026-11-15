@@ -1,5 +1,7 @@
 server:
   port: 8083
+  error:
+    include-message: always
 
 spring:
   datasource:
@@ -10,4 +12,54 @@ spring:
     hibernate:
       ddl-auto: update
     show-sql: true
+  cloud:
+    openfeign:
+      client:
+        config:
+          default:
+            connect-timeout: 2000
+            read-timeout: 5000      # latency above 5s counts as a failure
 
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,circuitbreakers,circuitbreakerevents,retries,retryevents,ratelimiters
+  endpoint:
+    health:
+      show-details: always
+  health:
+    circuitbreakers:
+      enabled: true
+
+resilience4j:
+  retry:
+    instances:
+      participantService: &retry
+        max-attempts: 3
+        wait-duration: 500ms
+        ignore-exceptions:
+          - io.github.resilience4j.circuitbreaker.CallNotPermittedException
+          - io.github.resilience4j.ratelimiter.RequestNotPermitted
+      logisticsService: *retry
+  ratelimiter:
+    instances:
+      participantService: &ratelimiter
+        limit-for-period: 5
+        limit-refresh-period: 1s
+        timeout-duration: 0s        # fail fast, don't wait for a permit
+      logisticsService: *ratelimiter
+  circuitbreaker:
+    instances:
+      participantService: &breaker
+        register-health-indicator: true
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
+        ignore-exceptions:          # a 429 is not a failure of the remote service
+          - io.github.resilience4j.ratelimiter.RequestNotPermitted
+      logisticsService: *breaker

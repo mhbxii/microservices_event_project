@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Console de résilience</title>
+<style>
+:root{
+  --brand:#4F46E5; --brand-dark:#3730A3; --bg:#F6F8FD; --ink:#1B1F3B; --muted:#667085; --line:#E0E4F0;
+  --ok:#12B76A; --rl:#F79009; --open:#7A5AF8; --fb:#F04438; --other:#667085;
+  font-family: system-ui, "Segoe UI", Roboto, sans-serif; color:var(--ink);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg)}
+header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:14px 28px;background:var(--brand);color:#fff}
+header h1{margin:0;font-size:19px;font-weight:650}
+.head-right{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.pill{display:flex;align-items:center;gap:8px;padding:7px 16px;border-radius:999px;background:var(--brand-dark);font-size:14px;font-variant-numeric:tabular-nums}
+.pill .dot{width:11px;height:11px;border-radius:50%;background:#A5B0D6}
+.pill[data-state="CLOSED"] .dot{background:#32D583}
+.pill[data-state="OPEN"] .dot{background:#B6A2FF}
+.pill[data-state="HALF_OPEN"] .dot{background:#FDB022}
+main{display:grid;gap:18px;padding:22px 28px;width:100%}
+@media (max-width:700px){main{padding:14px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.panel{background:#fff;border:1px solid var(--line);border-radius:8px;padding:16px 20px}
+.panel h2{margin:0 0 12px;font-size:15px;font-weight:650}
+.pickers{display:grid;grid-template-columns:minmax(220px,300px) 1fr;gap:14px;margin-bottom:14px}
+@media (max-width:700px){.pickers{grid-template-columns:1fr}}
+label{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
+select{width:100%;font:inherit;font-size:15px;padding:9px 10px;border:1px solid #C5CBE0;border-radius:6px;background:#fff;color:var(--ink)}
+select:focus-visible,button:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+#testText{margin:0 0 10px;font-size:14px;line-height:1.5;color:#3B4160;max-width:80ch}
+.actions{display:flex;gap:10px;flex-wrap:wrap}
+button{font:inherit;font-size:14px;padding:8px 16px;border-radius:6px;border:1px solid var(--brand);background:var(--brand);color:#fff;cursor:pointer}
+button:hover:not(:disabled){background:var(--brand-dark)}
+button.ghost{background:#fff;color:var(--brand)}
+button.ghost:hover:not(:disabled){background:#EEF0FF}
+header button{background:transparent;border-color:#A5B0D6;color:#fff}
+header button:hover:not(:disabled){background:var(--brand-dark)}
+button:disabled{opacity:.5;cursor:progress}
+.cmd{display:flex;gap:8px;align-items:center;background:#F1F3FB;border:1px solid var(--line);border-radius:6px;padding:7px 10px;margin:0 0 10px;font-size:13px;max-width:900px}
+.cmd code{flex:1;overflow-x:auto;white-space:nowrap;font-family:ui-monospace,Menlo,Consolas,monospace}
+.result-head{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+.result-head h2{margin:0;font-size:20px}
+.result-head span{color:var(--muted);font-size:14px}
+.pipeline{display:flex;align-items:stretch;flex-wrap:wrap;row-gap:12px}
+.node{border:1px solid var(--line);border-radius:8px;padding:10px 14px;background:#FAFBFF;min-width:120px}
+.node b{display:block;font-size:14px}
+.node small{color:var(--muted);font-size:12px}
+.link{width:26px;align-self:center;border-top:2px solid #C5CBE0}
+.chips{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.chip{font-size:12px;padding:4px 9px;border-radius:4px;background:#fff;border:1px solid var(--line)}
+.chip[data-state="CLOSED"]{border-color:var(--ok);background:#ECFDF3}
+.chip[data-state="OPEN"]{border-color:var(--open);background:#F4F0FF}
+.chip[data-state="HALF_OPEN"]{border-color:var(--rl);background:#FFF6E5}
+[data-hit]{outline:3px solid var(--brand);outline-offset:1px}
+[data-hit="ok"]{outline-color:var(--ok)}
+[data-hit="rl"]{outline-color:var(--rl)}
+[data-hit="open"]{outline-color:var(--open)}
+[data-hit="fb"]{outline-color:var(--fb)}
+[data-hit="other"]{outline-color:var(--other)}
+#cbStats{margin:14px 0 0;font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+#cbHint{margin:6px 0 0;font-size:15px;font-weight:600;min-height:1.4em}
+#cbHint[data-state="OPEN"]{color:var(--open)}
+#cbHint[data-state="HALF_OPEN"]{color:var(--rl)}
+#cbHint[data-state="CLOSED"]{color:var(--ok)}
+.counters{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+@media (max-width:700px){.counters{grid-template-columns:repeat(2,1fr)}}
+.counter{border-radius:8px;padding:12px 14px;border-top:5px solid var(--other);background:#FAFBFF}
+.counter b{display:block;font-size:34px;font-variant-numeric:tabular-nums}
+.counter span{font-size:13px;color:var(--muted)}
+.bars{display:flex;align-items:flex-end;gap:4px;height:170px;position:relative;border-bottom:1px solid var(--line)}
+.bar{flex:1;min-width:8px;max-width:30px;border-radius:3px 3px 0 0}
+.thr{position:absolute;left:0;right:0;border-top:2px dashed #98A2B3}
+.thr-label{position:absolute;right:0;font-size:12px;color:var(--muted);transform:translateY(-100%);background:#fff;padding-left:6px}
+#pending{display:none;margin:0 0 10px;padding:10px 12px;background:#FFF6E5;border-radius:6px;font-size:14px;font-variant-numeric:tabular-nums}
+#logList{list-style:none;margin:0;padding:0;max-height:360px;overflow-y:auto;font-size:14px}
+.row{display:grid;grid-template-columns:80px 50px 70px 150px 1fr;gap:10px;padding:7px 10px;border-radius:6px;margin-bottom:4px;align-items:baseline;font-variant-numeric:tabular-nums}
+.row .msg{color:#3B4160;overflow-wrap:anywhere}
+.row[data-kind="ok"]{background:color-mix(in srgb,var(--ok) 10%,#fff)}
+.row[data-kind="rl"]{background:color-mix(in srgb,var(--rl) 12%,#fff)}
+.row[data-kind="open"]{background:color-mix(in srgb,var(--open) 10%,#fff)}
+.row[data-kind="fb"]{background:color-mix(in srgb,var(--fb) 10%,#fff)}
+.row[data-kind="other"]{background:#F2F4F7}
+.row.note{display:block;color:var(--muted);font-style:italic;background:none}
+@media (max-width:700px){.row{grid-template-columns:70px 44px 64px 1fr}.row .msg{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Console de résilience</h1>
+  <div class="head-right">
+    <div id="breaker" class="pill" data-state="UNKNOWN"><span class="dot"></span><span id="breakerText">Disjoncteur : …</span></div>
+    <button id="btnData">Nouvelles données de test</button>
+  </div>
+</header>
+<main>
+  <section class="panel" aria-label="Choix du test">
+    <div class="pickers">
+      <div><label for="selTarget">Service appelé par event-service</label><select id="selTarget"></select></div>
+      <div><label for="selTest">Test</label><select id="selTest"></select></div>
+    </div>
+    <p id="testText"></p>
+    <div id="testCmds"></div>
+    <div class="actions" id="testActions"></div>
+  </section>
+
+  <section class="panel" aria-label="Résultats">
+    <div class="result-head"><h2 id="testTitle"></h2><span id="testTarget"></span></div>
+    <div class="pipeline">
+      <div class="node"><b>Navigateur</b><small>cette page</small></div>
+      <div class="link"></div>
+      <div class="node" id="n-gateway"><b>API Gateway</b><small>:8080</small></div>
+      <div class="link"></div>
+      <div class="node" id="n-event"><b>event-service</b><small>:8083</small>
+        <div class="chips">
+          <span class="chip" id="c-retry">Retry : 3 tentatives, 500 ms</span>
+          <span class="chip" id="c-cb" data-state="UNKNOWN">Circuit Breaker</span>
+          <span class="chip" id="c-rl">Rate Limiter : 5 appels/s</span>
+        </div>
+      </div>
+      <div class="link"></div>
+      <div class="node" id="n-target"><b id="targetName"></b><small id="targetPort"></small></div>
+    </div>
+    <p id="cbStats">État du disjoncteur indisponible.</p>
+    <p id="cbHint"></p>
+  </section>
+
+  <section class="panel" aria-label="Compteurs"><div class="counters" id="counters"></div></section>
+
+  <section class="panel" aria-label="Temps de réponse">
+    <h2>Temps de réponse des 40 derniers appels</h2>
+    <div class="bars" id="bars"></div>
+  </section>
+
+  <section class="panel" aria-label="Journal">
+    <h2>Journal</h2>
+    <div id="pending"></div>
+    <ol id="logList"></ol>
+  </section>
+</main>
+<script>
+const H = {'Content-Type': 'application/json'};
+const $ = s => document.querySelector(s);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const KINDS = {
+  ok:    {label: 'Succès',         c: '--ok'},
+  rl:    {label: 'Limiteur (429)', c: '--rl'},
+  open:  {label: 'Circuit ouvert', c: '--open'},
+  fb:    {label: 'Fallback (503)', c: '--fb'},
+  other: {label: 'Autre',          c: '--other'}
+};
+const STATES = {CLOSED: 'fermé', OPEN: 'ouvert', HALF_OPEN: 'semi-ouvert'};
+const counts = {ok: 0, rl: 0, open: 0, fb: 0, other: 0};
+const inflight = new Map();
+let seq = 0, ids = {}, lastBreakers = null;
+const openedAt = {}, lastState = {};
+const OPEN_SECONDS = 10;
+const current = {target: 'participant', test: 0};
+try { ids = JSON.parse(localStorage.getItem('demo-ids') || '{}'); } catch (e) { ids = {}; }
+const saveIds = () => { try { localStorage.setItem('demo-ids', JSON.stringify(ids)); } catch (e) {} };
+
+/* ---------- the two protected paths ---------- */
+const TARGETS = {
+  participant: {
+    name: 'participant-service', port: ':8081', breaker: 'participantService',
+    db: 'participant-db', urlArg: '--clients.participant.url=http://localhost:9999',
+    chaosUrl: m => '/participants/chaos/' + m,
+    request: () => ({url: `/events/${ids.eid}/participants/${ids.pid}`, method: 'POST'}),
+    okMsg: () => 'Participant vérifié et ajouté'
+  },
+  logistics: {
+    name: 'logistics-service', port: ':8082', breaker: 'logisticsService',
+    db: 'logistics-db', urlArg: '--clients.logistics.url=http://localhost:9999',
+    chaosUrl: m => '/_ops/logistics/chaos/' + m,
+    request: () => ({url: `/events/${ids.eid}/cost`, method: 'GET'}),
+    okMsg: b => 'Coût de l\'événement calculé : ' + (b && b.cout)
+  }
+};
+
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === 'class') el.className = v;
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v);
+  }
+  for (const k of kids.flat()) el.append(k);
+  return el;
+}
+
+/* ---------- test data ---------- */
+async function post(url, data) {
+  const r = await fetch(url, {method: 'POST', headers: H, body: JSON.stringify(data)});
+  if (!r.ok) throw new Error('Création des données de test impossible (' + r.status + ')');
+  return r.json();
+}
+async function ensureData() {
+  if (ids.pid && ids.eid) return;
+  const p = await post('/participants', {nom: 'Demo', prenom: 'Resilience', tache: 'INVITE'});
+  const e = await post('/events', {description: 'Demo résilience', dateDebut: '2026-12-01', dateFin: '2026-12-02'});
+  ids = {pid: p.id, eid: e.id};
+  saveIds();
+}
+
+/* ---------- calls ---------- */
+function classify(status, body) {
+  const msg = (body && body.message) || '';
+  if (status === 200) return 'ok';
+  if (status === 429) return 'rl';
+  if (status === 503 && msg.includes('OPEN')) return 'open';
+  if (status === 503) return 'fb';
+  return 'other';
+}
+async function callOnce() {
+  const t = TARGETS[current.target];
+  try { await ensureData(); }
+  catch (e) { record('other', 0, 0, e.message); return 'other'; }
+  const id = ++seq;
+  const t0 = performance.now();
+  inflight.set(id, t0);
+  let status = 0, body = null;
+  try {
+    const req = t.request();
+    const r = await fetch(req.url, {method: req.method});
+    status = r.status;
+    body = await r.json().catch(() => null);
+  } catch (e) { body = {message: e.message}; }
+  inflight.delete(id);
+  const ms = performance.now() - t0;
+  const kind = classify(status, body);
+  record(kind, status, ms, status === 200 ? t.okMsg(body) : (body && body.message) || 'Pas de réponse');
+  return kind;
+}
+async function burst(n) { for (let i = 0; i < n; i++) await callOnce(); }
+async function watchRecovery() {
+  let streak = 0;
+  note('Surveillance : un appel par seconde, jusqu\'à 4 succès de suite (40 s max).');
+  for (let i = 0; i < 40 && streak < 4; i++) {
+    streak = (await callOnce()) === 'ok' ? streak + 1 : 0;
+    await sleep(1000);
+  }
+}
+async function chaos(mode, quiet) {
+  const t = TARGETS[current.target];
+  try {
+    const r = await fetch(t.chaosUrl(mode), {method: 'POST'});
+    if (!quiet) note(r.ok ? `Mode chaos de ${t.name} : ${mode}` : `Mode chaos refusé (${r.status})`);
+  } catch (e) { if (!quiet) note(t.name + ' injoignable : mode chaos non modifié'); }
+}
+function resetChaosQuietly() {
+  for (const t of Object.values(TARGETS)) fetch(t.chaosUrl('NONE'), {method: 'POST'}).catch(() => {});
+}
+
+/* ---------- rendering ---------- */
+const heightPct = ms => Math.min(100, 4 + Math.sqrt(ms / 20000) * 96);
+const fmtMs = ms => ms < 1000 ? Math.round(ms) + ' ms' : (ms / 1000).toFixed(1) + ' s';
+const HITS = {ok: ['n-target'], rl: ['c-rl'], open: ['c-cb'], fb: ['c-retry', 'n-target'], other: ['n-gateway']};
+
+function hit(id, kind) {
+  const el = document.getElementById(id);
+  el.dataset.hit = kind;
+  clearTimeout(el._t);
+  el._t = setTimeout(() => delete el.dataset.hit, 1200);
+}
+function renderCounts() { for (const k of Object.keys(KINDS)) $('#cnt-' + k).textContent = counts[k]; }
+function record(kind, status, ms, msg) {
+  counts[kind]++;
+  renderCounts();
+  HITS[kind].forEach(id => hit(id, kind));
+  const bars = $('#bars');
+  bars.append(h('div', {
+    class: 'bar',
+    title: `${status || 'ERR'} · ${fmtMs(ms)} · ${msg}`,
+    style: `height:${heightPct(ms)}%;background:var(${KINDS[kind].c})`
+  }));
+  const all = bars.querySelectorAll('.bar');
+  if (all.length > 40) all[0].remove();
+  $('#logList').prepend(h('li', {class: 'row', 'data-kind': kind},
+    h('time', {}, new Date().toLocaleTimeString('fr-FR')),
+    h('b', {style: `color:var(${KINDS[kind].c})`}, String(status || 'ERR')),
+    h('span', {}, fmtMs(ms)),
+    h('span', {style: `color:var(${KINDS[kind].c});font-weight:600`}, KINDS[kind].label),
+    h('span', {class: 'msg'}, msg)));
+}
+function note(text) { $('#logList').prepend(h('li', {class: 'row note'}, text)); }
+function clearAll() {
+  Object.keys(counts).forEach(k => counts[k] = 0);
+  renderCounts();
+  $('#bars').querySelectorAll('.bar').forEach(b => b.remove());
+  $('#logList').replaceChildren();
+}
+
+/* ---------- live breaker state ---------- */
+function showBreaker() {
+  const t = TARGETS[current.target];
+  const cb = lastBreakers ? lastBreakers[t.breaker] : null;
+  const state = cb ? cb.state : 'UNKNOWN';
+  $('#breaker').dataset.state = state;
+  $('#c-cb').dataset.state = state;
+  $('#breakerText').textContent = 'Disjoncteur : ' + (cb ? state + ' (' + (STATES[state] || state) + ')' : 'indisponible');
+  $('#cbStats').textContent = cb
+    ? `Taux d'échec ${cb.failureRate} · appels comptés ${cb.bufferedCalls} (dont ${cb.failedCalls} échecs) · appels refusés ${cb.notPermittedCalls}`
+    : 'État du disjoncteur indisponible (event-service ou Gateway arrêté ?).';
+  const hint = $('#cbHint');
+  hint.dataset.state = state;
+  if (state === 'OPEN') {
+    const left = OPEN_SECONDS - (performance.now() - (openedAt[t.breaker] || performance.now())) / 1000;
+    hint.textContent = left > 0.5
+      ? 'Circuit ouvert : réessai possible dans ' + Math.ceil(left) + ' s'
+      : 'Le circuit va passer en semi-ouvert : envoyez un appel';
+  } else if (state === 'HALF_OPEN') {
+    hint.textContent = 'Semi-ouvert : envoyez des appels. Sur 3 appels de test, le circuit se referme si moins de la moitié échoue.';
+  } else if (state === 'CLOSED') {
+    hint.textContent = 'Circuit fermé : les appels passent normalement.';
+  } else {
+    hint.textContent = '';
+  }
+}
+async function pollBreaker() {
+  try {
+    const r = await fetch('/_ops/event/circuitbreakers', {cache: 'no-store'});
+    lastBreakers = (await r.json()).circuitBreakers;
+    for (const [name, b] of Object.entries(lastBreakers)) {
+      if (b.state === 'OPEN' && lastState[name] !== 'OPEN') openedAt[name] = performance.now();
+      lastState[name] = b.state;
+    }
+  } catch (e) { lastBreakers = null; }
+  showBreaker();
+}
+setInterval(pollBreaker, 1000);
+setInterval(showBreaker, 250);
+setInterval(() => {
+  const el = $('#pending');
+  if (inflight.size === 0) { el.style.display = 'none'; return; }
+  const oldest = Math.min(...inflight.values());
+  el.style.display = 'block';
+  el.textContent = 'Appel en cours : ' + ((performance.now() - oldest) / 1000).toFixed(1) + ' s (retries et timeouts en action)';
+}, 100);
+
+/* ---------- tests ---------- */
+const act = (label, run, ghost) => ({label, run, ghost});
+const TESTS = [
+  {group: 'Référence', title: 'Appel normal', make: t => ({
+    text: `${t.name} répond normalement. Attendu : 200.`,
+    actions: [act('Envoyer 1 appel', () => burst(1))]})},
+  {group: 'Rate Limiter', title: 'Plus de 5 appels par seconde', make: t => ({
+    text: 'Au-delà de 5 appels par seconde, le limiteur répond 429 sans solliciter ' + t.name + '. Attendu : environ 5 succès, puis des 429. Le disjoncteur ne doit pas s\'ouvrir.',
+    actions: [act('Envoyer 10 appels', () => burst(10))]})},
+  {group: 'Défaillance de disponibilité', title: 'Service arrêté', make: t => ({
+    text: `Arrêtez ${t.name} (Ctrl+C dans son terminal), puis envoyez un appel. Retry : 3 tentatives espacées de 500 ms (environ 1 s), puis le fallback répond 503.`,
+    actions: [act('Envoyer 1 appel', () => burst(1))]})},
+  {group: 'Circuit Breaker', title: 'Ouverture du circuit', make: t => ({
+    text: 'Quand au moins la moitié des appels échouent, le circuit s\'ouvre pendant 10 s : les appels sont refusés immédiatement (503 « circuit is OPEN », environ 20 ms). Arrêtez ' + t.name + ' d\'abord.',
+    actions: [act('Envoyer 3 appels', () => burst(3))]})},
+  {group: 'Circuit Breaker', title: 'Retour à la normale', make: t => ({
+    text: `Redémarrez ${t.name}. Après 10 s le circuit passe en semi-ouvert, puis se referme après 3 appels réussis.`,
+    actions: [act('Surveiller la reprise', watchRecovery)]})},
+  {group: 'Défaillance de temps de réponse', title: 'Réponse trop lente', make: t => ({
+    text: `Le timeout est de 5 s : 3 tentatives, soit environ 16 s, puis 503. Activez la lenteur, envoyez un appel, puis désactivez.`,
+    actions: [act('Activer la lenteur', () => chaos('SLOW')), act('Envoyer 1 appel', () => burst(1)),
+              act('Désactiver', () => chaos('NONE'), true)]})},
+  {group: 'Réponses incorrectes', title: 'Données corrompues', make: t => ({
+    text: `${t.name} répond 200 avec un corps invalide. event-service le détecte et traite l'appel comme un échec.`,
+    actions: [act('Activer la corruption', () => chaos('CORRUPT')), act('Envoyer 1 appel', () => burst(1)),
+              act('Désactiver', () => chaos('NONE'), true)]})},
+  {group: 'Erreurs réseau', title: 'URL mal configurée', make: t => ({
+    text: 'Relancez event-service avec cette commande (connexion refusée sur le port 9999), puis envoyez un appel. Relancez-le ensuite normalement.',
+    cmds: [`cd event-service && ./mvnw spring-boot:run -Dspring-boot.run.arguments=${t.urlArg}`],
+    actions: [act('Envoyer 1 appel', () => burst(1))]})},
+  {group: 'Défaillance des dépendances externes', title: 'Base de données inaccessible', make: t => ({
+    text: `Coupez la base de ${t.name}, puis envoyez un appel. Redémarrez la base ensuite et attendez environ 30 s.`,
+    cmds: [`docker stop ${t.db}`, `docker start ${t.db}`],
+    actions: [act('Envoyer 1 appel', () => burst(1))]})}
+];
+
+async function run(btn, fn) {
+  btn.disabled = true;
+  try { await fn(); } finally { btn.disabled = false; }
+}
+async function copy(text, btn) {
+  try { await navigator.clipboard.writeText(text); btn.textContent = 'Copié'; }
+  catch (e) { btn.textContent = 'Copie impossible'; }
+  setTimeout(() => btn.textContent = 'Copier', 1500);
+}
+function renderPicked() {
+  const t = TARGETS[current.target];
+  const test = TESTS[current.test];
+  const m = test.make(t);
+  $('#testText').textContent = m.text;
+  $('#testCmds').replaceChildren(...(m.cmds || []).map(c => h('div', {class: 'cmd'},
+    h('code', {}, c), h('button', {class: 'ghost', onclick: e => copy(c, e.target)}, 'Copier'))));
+  $('#testActions').replaceChildren(...m.actions.map(a =>
+    h('button', {class: a.ghost ? 'ghost' : '', onclick: e => run(e.target, a.run)}, a.label)));
+  $('#testTitle').textContent = test.title;
+  $('#testTarget').textContent = 'Appel : event-service vers ' + t.name;
+  $('#targetName').textContent = t.name;
+  $('#targetPort').textContent = t.port;
+  showBreaker();
+}
+function onPick() {
+  current.target = $('#selTarget').value;
+  current.test = Number($('#selTest').value);
+  clearAll();
+  resetChaosQuietly();
+  renderPicked();
+}
+function init() {
+  const selT = $('#selTarget');
+  for (const [k, v] of Object.entries(TARGETS)) selT.append(h('option', {value: k}, v.name));
+  const selTest = $('#selTest');
+  let group = null, og = null;
+  TESTS.forEach((test, i) => {
+    if (test.group !== group) { group = test.group; og = h('optgroup', {label: group}); selTest.append(og); }
+    og.append(h('option', {value: String(i)}, test.title));
+  });
+  const root = $('#counters');
+  for (const [k, v] of Object.entries(KINDS)) {
+    root.append(h('div', {class: 'counter', style: `border-top-color:var(${v.c})`},
+      h('b', {id: 'cnt-' + k}, '0'), h('span', {}, v.label)));
+  }
+  const thr = heightPct(5000) + '%';
+  $('#bars').append(h('div', {class: 'thr', style: 'bottom:' + thr}),
+                    h('div', {class: 'thr-label', style: 'bottom:' + thr}, 'timeout 5 s'));
+  selT.addEventListener('change', onPick);
+  selTest.addEventListener('change', onPick);
+  $('#btnData').addEventListener('click', async () => {
+    ids = {}; saveIds();
+    try { await ensureData(); note('Nouvelles données de test créées.'); } catch (e) { note(e.message); }
+  });
+  renderPicked();
+  pollBreaker();
+}
+init();
+</script>
+</body>
+</html>
