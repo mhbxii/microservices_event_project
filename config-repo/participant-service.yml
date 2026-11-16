@@ -10,3 +10,15 @@ spring:
     hibernate:
       ddl-auto: update
     show-sql: true
+
+axon:
+  axonserver:
+    servers: localhost:8124        # Axon Server (gRPC port)
+  serializer:
+    general: jackson
+    events: jackson
+    messages: jackson
+  eventhandling:
+    processors:
+      participant:                 # = @ProcessingGroup of the projector
+        mode: subscribing          # projection runs in the same call as the command

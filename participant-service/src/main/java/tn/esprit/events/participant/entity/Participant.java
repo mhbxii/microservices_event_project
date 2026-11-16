@@ -3,6 +3,7 @@ package tn.esprit.events.participant.entity;
 import jakarta.persistence.*;
 import lombok.*;
 
+/** READ MODEL: filled only by the projector, never written directly by REST. */
 @Entity
 @Getter
 @Setter
@@ -12,7 +13,6 @@ import lombok.*;
 public class Participant {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
     private String id;
 
     private String nom;
