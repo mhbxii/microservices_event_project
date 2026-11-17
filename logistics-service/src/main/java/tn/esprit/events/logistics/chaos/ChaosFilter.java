@@ -11,6 +11,7 @@ import java.io.IOException;
 
 // DEV ONLY: simulates failures on GET /logistics?eventId=... Removed before the final version.
 @Component
+@org.springframework.context.annotation.Profile("chaos")
 public class ChaosFilter extends OncePerRequestFilter {
 
     public enum Mode { NONE, SLOW, ERROR, CORRUPT }

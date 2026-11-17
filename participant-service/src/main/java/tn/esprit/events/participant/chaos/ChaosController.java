@@ -11,6 +11,7 @@ import java.util.Map;
 @RestController
 @RequestMapping("/participants/chaos")
 @RequiredArgsConstructor
+@org.springframework.context.annotation.Profile("chaos")
 public class ChaosController {
 
     private final ChaosFilter filter;

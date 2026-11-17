@@ -1,0 +1,3 @@
+spring:
+  datasource:
+    url: jdbc:mysql://logistics-db:3306/logistics_db

@@ -1,0 +1,3 @@
+spring:
+  datasource:
+    url: jdbc:mysql://event-db:3306/event_db

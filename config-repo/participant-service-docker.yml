@@ -1,0 +1,6 @@
+spring:
+  datasource:
+    url: jdbc:mysql://participant-db:3306/participant_db
+axon:
+  axonserver:
+    servers: axonserver:8124

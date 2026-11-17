@@ -1,47 +1,170 @@
+name: events-microservices
+
+x-java: &java
+  restart: on-failure
+  mem_limit: 768m
+
+x-env: &env
+  SPRING_CONFIG_IMPORT: configserver:http://config-server:8888
+
 services:
+  # ---------- databases (not published: only reachable inside the network) ----------
   participant-db:
     image: mysql:8
-    container_name: participant-db
-    environment:
-      MYSQL_ROOT_PASSWORD: root
-      MYSQL_DATABASE: participant_db
-    ports: ["3307:3306"]
-    volumes: [participant-data:/var/lib/mysql]
+    environment: {MYSQL_ROOT_PASSWORD: root, MYSQL_DATABASE: participant_db}
+    volumes: [participant-db-data:/var/lib/mysql]
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
+      test: ["CMD", "mysqladmin", "ping", "-h127.0.0.1", "-uroot", "-proot"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
 
   event-db:
     image: mysql:8
-    container_name: event-db
-    environment:
-      MYSQL_ROOT_PASSWORD: root
-      MYSQL_DATABASE: event_db
-    ports: ["3308:3306"]
-    volumes: [event-data:/var/lib/mysql]
+    environment: {MYSQL_ROOT_PASSWORD: root, MYSQL_DATABASE: event_db}
+    volumes: [event-db-data:/var/lib/mysql]
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
+      test: ["CMD", "mysqladmin", "ping", "-h127.0.0.1", "-uroot", "-proot"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
 
   logistics-db:
     image: mysql:8
-    container_name: logistics-db
-    environment:
-      MYSQL_ROOT_PASSWORD: root
-      MYSQL_DATABASE: logistics_db
-    ports: ["3309:3306"]
-    volumes: [logistics-data:/var/lib/mysql]
+    environment: {MYSQL_ROOT_PASSWORD: root, MYSQL_DATABASE: logistics_db}
+    volumes: [logistics-db-data:/var/lib/mysql]
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
+      test: ["CMD", "mysqladmin", "ping", "-h127.0.0.1", "-uroot", "-proot"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  # ---------- Axon Server (event store + message router) ----------
+  axonserver:
+    image: axoniq/axonserver:2025.2.6
+    environment:
+      AXONIQ_AXONSERVER_STANDALONE: "true"           # no manual "Start standalone node" click
+      axoniq_axonserver_hostname: axonserver          # address given to clients: must be the container name
+      axoniq_axonserver_devmode_enabled: "true"       # dev only
+    ports: ["8024:8024"]                              # dashboard only (gRPC 8124 stays internal)
+    volumes:
+      - axon-data:/axonserver/data
+      - axon-events:/axonserver/events
+
+  # ---------- Spring Cloud infrastructure ----------
+  eureka-server:
+    <<: *java
+    build: ./eureka-server
+    ports: ["8761:8761"]                              # dashboard
+    healthcheck:
+      test: ["CMD", "bash", "-c", "echo > /dev/tcp/localhost/8761"]
       interval: 10s
-      timeout: 5s
-      retries: 10
+      timeout: 3s
+      retries: 30
+      start_period: 20s
+
+  config-server:
+    <<: *java
+    build: ./config-server
+    environment:
+      SPRING_PROFILES_ACTIVE: native
+      SPRING_CLOUD_CONFIG_SERVER_NATIVE_SEARCHLOCATIONS: file:/config-repo
+    volumes: ["./config-repo:/config-repo:ro"]
+    healthcheck:
+      test: ["CMD", "bash", "-c", "echo > /dev/tcp/localhost/8888"]
+      interval: 10s
+      timeout: 3s
+      retries: 30
+      start_period: 20s
+
+  # ---------- business services ----------
+  participant-service:
+    <<: *java
+    build: ./participant-service
+    environment: {<<: *env, SPRING_PROFILES_ACTIVE: "docker,chaos"}
+    depends_on:
+      config-server: {condition: service_healthy}
+      eureka-server: {condition: service_healthy}
+      participant-db: {condition: service_healthy}
+      axonserver: {condition: service_started}
+      zipkin: {condition: service_started}
+    healthcheck:
+      test: ["CMD", "bash", "-c", "echo > /dev/tcp/localhost/8081"]
+      interval: 10s
+      timeout: 3s
+      retries: 30
+      start_period: 30s
+
+  logistics-service:
+    <<: *java
+    build: ./logistics-service
+    environment: {<<: *env, SPRING_PROFILES_ACTIVE: "docker,chaos"}
+    depends_on:
+      config-server: {condition: service_healthy}
+      eureka-server: {condition: service_healthy}
+      logistics-db: {condition: service_healthy}
+      zipkin: {condition: service_started}
+    healthcheck:
+      test: ["CMD", "bash", "-c", "echo > /dev/tcp/localhost/8082"]
+      interval: 10s
+      timeout: 3s
+      retries: 30
+      start_period: 30s
+
+  event-service:
+    <<: *java
+    build: ./event-service
+    environment: {<<: *env, SPRING_PROFILES_ACTIVE: "docker"}
+    depends_on:
+      config-server: {condition: service_healthy}
+      eureka-server: {condition: service_healthy}
+      event-db: {condition: service_healthy}
+      zipkin: {condition: service_started}
+    healthcheck:
+      test: ["CMD", "bash", "-c", "echo > /dev/tcp/localhost/8083"]
+      interval: 10s
+      timeout: 3s
+      retries: 30
+      start_period: 30s
+
+  api-gateway:
+    <<: *java
+    build: ./api-gateway
+    environment: {<<: *env, SPRING_PROFILES_ACTIVE: "docker,chaos"}
+    ports: ["8080:8080"]                              # THE ONLY APPLICATION PORT
+    depends_on:
+      config-server: {condition: service_healthy}
+      eureka-server: {condition: service_healthy}
+      zipkin: {condition: service_started}
+    healthcheck:
+      test: ["CMD", "bash", "-c", "echo > /dev/tcp/localhost/8080"]
+      interval: 10s
+      timeout: 3s
+      retries: 30
+      start_period: 30s
+
+  # ---------- monitoring ----------
+  prometheus:
+    image: prom/prometheus:latest
+    ports: ["9090:9090"]
+    volumes: ["./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+
+  grafana:
+    image: grafana/grafana:latest
+    ports: ["3000:3000"]
+    environment: {GF_SECURITY_ADMIN_USER: admin, GF_SECURITY_ADMIN_PASSWORD: admin}
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on: [prometheus]
+
+  zipkin:
+    image: openzipkin/zipkin-slim
+    ports: ["9411:9411"]
 
 volumes:
-  participant-data:
-  event-data:
-  logistics-data:
+  participant-db-data:
+  event-db-data:
+  logistics-db-data:
+  axon-data:
+  axon-events:
