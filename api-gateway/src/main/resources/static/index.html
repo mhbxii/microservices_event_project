@@ -349,13 +349,13 @@ const TESTS = [
     text: 'Au-delà de 5 appels par seconde, le limiteur répond 429 sans solliciter ' + t.name + '. Attendu : environ 5 succès, puis des 429. Le disjoncteur ne doit pas s\'ouvrir.',
     actions: [act('Envoyer 10 appels', () => burst(10))]})},
   {group: 'Défaillance de disponibilité', title: 'Service arrêté', make: t => ({
-    text: `Arrêtez ${t.name} (Ctrl+C dans son terminal), puis envoyez un appel. Retry : 3 tentatives espacées de 500 ms (environ 1 s), puis le fallback répond 503.`,
+    text: `Arrêtez ${t.name} (commande : docker compose stop ${t.name}), puis envoyez un appel. Retry : 3 tentatives espacées de 500 ms (environ 1 s), puis le fallback répond 503.`,
     actions: [act('Envoyer 1 appel', () => burst(1))]})},
   {group: 'Circuit Breaker', title: 'Ouverture du circuit', make: t => ({
-    text: 'Quand au moins la moitié des appels échouent, le circuit s\'ouvre pendant 10 s : les appels sont refusés immédiatement (503 « circuit is OPEN », environ 20 ms). Arrêtez ' + t.name + ' d\'abord.',
+    text: 'Quand au moins la moitié des appels échouent, le circuit s\'ouvre pendant 10 s : les appels sont refusés immédiatement (503 « circuit is OPEN », environ 20 ms). Arrêtez ' + t.name + ' d\'abord (docker compose stop ' + t.name + ').',
     actions: [act('Envoyer 3 appels', () => burst(3))]})},
   {group: 'Circuit Breaker', title: 'Retour à la normale', make: t => ({
-    text: `Redémarrez ${t.name}. Après 10 s le circuit passe en semi-ouvert, puis se referme après 3 appels réussis.`,
+    text: `Redémarrez ${t.name} (docker compose start ${t.name}). Après 10 s le circuit passe en semi-ouvert, puis se referme après 3 appels réussis.`,
     actions: [act('Surveiller la reprise', watchRecovery)]})},
   {group: 'Défaillance de temps de réponse', title: 'Réponse trop lente', make: t => ({
     text: `Le timeout est de 5 s : 3 tentatives, soit environ 16 s, puis 503. Activez la lenteur, envoyez un appel, puis désactivez.`,
@@ -370,8 +370,8 @@ const TESTS = [
     cmds: [`cd event-service && ./mvnw spring-boot:run -Dspring-boot.run.arguments=${t.urlArg}`],
     actions: [act('Envoyer 1 appel', () => burst(1))]})},
   {group: 'Défaillance des dépendances externes', title: 'Base de données inaccessible', make: t => ({
-    text: `Coupez la base de ${t.name}, puis envoyez un appel. Redémarrez la base ensuite et attendez environ 30 s.`,
-    cmds: [`docker stop ${t.db}`, `docker start ${t.db}`],
+    text: `Coupez la base de ${t.name} (docker compose stop ${t.name.replace('-service', '-db')}), puis envoyez un appel. Redémarrez-la ensuite (docker compose start ${t.name.replace('-service', '-db')}) et attendez environ 30 s.`,
+    cmds: [`docker compose stop ${t.name.replace('-service', '-db')}`, `docker compose start ${t.name.replace('-service', '-db')}`],
     actions: [act('Envoyer 1 appel', () => burst(1))]})}
 ];
 
