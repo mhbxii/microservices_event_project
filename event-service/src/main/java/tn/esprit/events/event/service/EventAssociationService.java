@@ -24,9 +24,10 @@ public class EventAssociationService {
 
     public EventResponse addParticipant(String eventId, String participantId) {
         Event event = getEvent(eventId);
-        participantLookup.findById(participantId)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Participant not found: " + participantId));
+        if (participantLookup.findById(participantId).isEmpty()) {
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND, "Participant not found: " + participantId);
+        }
         event.getParticipantIds().add(participantId);
         return EventResponse.from(repository.save(event));
     }

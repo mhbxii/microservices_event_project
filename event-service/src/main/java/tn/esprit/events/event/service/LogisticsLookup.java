@@ -45,6 +45,7 @@ public class LogisticsLookup {
         return response;
     }
 
+    @SuppressWarnings("java:S1172") // required by Resilience4j: fallback signature = original params + Throwable
     public List<LogisticsClientResponse> findFallback(String eventId, Boolean reserve, Throwable t) {
         log.warn("Fallback (find) for event {}: {}", eventId, t.toString());
         throw FallbackErrors.from("logistics-service", "logistics not retrieved", t);
