@@ -7,6 +7,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import tn.esprit.events.participant.dto.ParticipantResponse;
+import tn.esprit.events.participant.dto.ParticipantListResponse;
 import tn.esprit.events.participant.entity.Tache;
 import tn.esprit.events.participant.query.FindParticipantByIdQuery;
 import tn.esprit.events.participant.query.SearchParticipantsQuery;
@@ -26,7 +27,7 @@ public class ParticipantQueryController {
                                             @RequestParam(required = false) String prenom,
                                             @RequestParam(required = false) Tache tache) {
         return queryGateway.query(new SearchParticipantsQuery(nom, prenom, tache),
-                ResponseTypes.multipleInstancesOf(ParticipantResponse.class)).join();
+                ResponseTypes.instanceOf(ParticipantListResponse.class)).join().items();
     }
 
     @GetMapping("/{id}")

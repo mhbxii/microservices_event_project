@@ -34,6 +34,8 @@ public class LogisticsService {
             list = repository.findByEventIdAndReserve(eventId, reserve);
         } else if (eventId != null) {
             list = repository.findByEventId(eventId);
+        } else if (reserve != null) {
+            list = repository.findByReserve(reserve);
         } else {
             list = repository.findAll();
         }

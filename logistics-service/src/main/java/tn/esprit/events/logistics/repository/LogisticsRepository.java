@@ -7,5 +7,6 @@ import java.util.List;
 
 public interface LogisticsRepository extends JpaRepository<Logistics, String> {
     List<Logistics> findByEventId(String eventId);
+    List<Logistics> findByReserve(boolean reserve);
     List<Logistics> findByEventIdAndReserve(String eventId, boolean reserve);
 }

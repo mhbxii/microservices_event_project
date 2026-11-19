@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gestion des événements</title>
+<style>
+:root{--bg:#f4f6f9;--card:#fff;--ink:#1b2230;--mut:#667085;--line:#e1e5ec;--dng:#d92d20;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#12151b;--card:#1b2029;--ink:#e9ecf2;--mut:#9aa4b6;--line:#2a313f;--dng:#f97066}}
+body{--accent:#35a4e8;--on:#10141c}
+body[data-tab=events]{--accent:#e83550;--on:#fff}
+body[data-tab=logistics]{--accent:#e8e535;--on:#10141c}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--card);border-bottom:3px solid var(--accent);position:sticky;top:0;z-index:5}
+.bar{max-width:1100px;margin:0 auto;padding:12px 16px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+h1{font-size:18px;margin:0}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+nav a{padding:8px 16px;border-radius:999px;text-decoration:none;color:var(--ink);font-weight:600;border:1px solid var(--line)}
+nav a::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px;background:var(--c)}
+nav a[href="#participants"]{--c:#35a4e8}
+nav a[href="#events"]{--c:#e83550}
+nav a[href="#logistics"]{--c:#e8e535}
+nav a.on{background:var(--accent);color:var(--on);border-color:var(--accent)}
+nav a.on::before{background:var(--on)}
+main{max-width:1100px;margin:0 auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+.card h2{margin:0 0 12px;font-size:16px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
+label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mut);flex:1 1 150px}
+label.chk{flex:0 0 auto;flex-direction:row;align-items:center;gap:8px;padding-bottom:9px;color:var(--ink)}
+input,select{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+input:focus,select:focus{outline:2px solid var(--accent);outline-offset:1px}
+button{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.pri{background:var(--accent);color:var(--on);border-color:var(--accent);font-weight:600}
+button.dng{color:var(--dng)}
+.btns{display:flex;gap:8px}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);background:color-mix(in srgb,var(--accent) 14%,var(--card))}
+td.act{white-space:nowrap}
+td.act button{margin-right:6px}
+.chip{display:inline-block;padding:2px 10px;margin:0 6px 6px 0;border-radius:999px;background:color-mix(in srgb,var(--accent) 22%,var(--card));font-size:13px}
+.inl{display:flex;gap:6px;margin-top:4px}
+.inl select{flex:1;min-width:0;padding:5px 8px}
+.mut{color:var(--mut)}
+.tag{padding:2px 10px;border-radius:999px;font-size:12px;font-weight:600;background:var(--line)}
+.tag.y{background:color-mix(in srgb,var(--accent) 35%,var(--card))}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);max-width:90vw;padding:10px 18px;border-radius:10px;color:#fff;background:#1f7a46;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9}
+#toast.err{background:#b42318}
+#toast.show{opacity:1}
+</style>
+</head>
+<body>
+<header><div class="bar"><h1>Gestion des événements</h1>
+<nav><a href="#participants">Participants</a><a href="#events">Événements</a><a href="#logistics">Logistique</a></nav></div></header>
+<main id="view"></main>
+<div id="toast" role="status"></div>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MSG={400:'Données invalides : champs requis, et la date de fin doit suivre la date de début.',404:'Élément introuvable.',429:'Trop de requêtes : limite de 5 appels par seconde atteinte. Réessayez dans un instant.',503:'Service momentanément indisponible (reprises épuisées ou circuit ouvert).'};
+async function api(m,u,b){
+  let r;
+  try{r=await fetch(u,{method:m,headers:b?{'Content-Type':'application/json'}:{},body:b&&JSON.stringify(b)})}
+  catch{throw new Error('Gateway injoignable.')}
+  if(!r.ok)throw new Error(MSG[r.status]||'Erreur '+r.status);
+  const t=await r.text();return t?JSON.parse(t):null;
+}
+let tm;
+function toast(m,err){const t=$('#toast');t.textContent=m;t.className='show'+(err?' err':'');clearTimeout(tm);tm=setTimeout(()=>t.className='',4000)}
+
+const TL={INVITE:'Invité',ORGANISATEUR:'Organisateur',SERVEUR:'Serveur',ANIMATEUR:'Animateur'};
+const S={tab:'participants',parts:[],all:[],events:[],logs:[],edit:null,q:{},lq:{},cost:{}};
+const opts=(a,sel,first)=>(first==null?'':`<option value="">${first}</option>`)+a.map(([v,l])=>`<option value="${esc(v)}"${v===sel?' selected':''}>${esc(l)}</option>`).join('');
+const pn=id=>{const p=[...S.all,...S.parts].find(x=>x.id===id);return p?p.prenom+' '+p.nom:id.slice(0,8)};
+const en=id=>(S.events.find(x=>x.id===id)||{}).description||id.slice(0,8);
+const qs=o=>new URLSearchParams(Object.entries(o).filter(([,v])=>v)).toString();
+const money=n=>Number(n).toFixed(2)+' DT';
+
+const L={
+  participants:async()=>{S.parts=await api('GET','/participants?'+qs(S.q))},
+  events:async()=>{[S.events,S.all]=await Promise.all([api('GET','/events'),api('GET','/participants')])},
+  logistics:async()=>{S.events=await api('GET','/events');S.logs=await api('GET','/logistics?'+qs(S.lq))}
+};
+
+const V={
+participants(){const e=S.edit,q=S.q;
+return `<section class="card"><h2>${e?'Modifier le participant':'Ajouter un participant'}</h2>
+<form data-f="part" class="row">
+<label>Nom<input name="nom" required value="${esc(e&&e.nom)}"></label>
+<label>Prénom<input name="prenom" required value="${esc(e&&e.prenom)}"></label>
+<label>Tâche<select name="tache" required>${opts(Object.entries(TL),e&&e.tache,'Choisir…')}</select></label>
+<div class="btns"><button class="pri">${e?'Enregistrer':'Ajouter'}</button>${e?'<button type="button" data-a="cancel">Annuler</button>':''}</div>
+</form></section>
+<section class="card"><h2>Participants (${S.parts.length})</h2>
+<form data-f="psearch" class="row" style="margin-bottom:12px">
+<label>Nom exact<input name="nom" value="${esc(q.nom)}"></label>
+<label>Prénom exact<input name="prenom" value="${esc(q.prenom)}"></label>
+<label>Tâche<select name="tache">${opts(Object.entries(TL),q.tache,'Toutes')}</select></label>
+<div class="btns"><button class="pri">Rechercher</button><button type="button" data-a="preset">Réinitialiser</button></div>
+</form>
+${S.parts.length?`<div class="tw"><table><tr><th>Nom</th><th>Prénom</th><th>Tâche</th><th></th></tr>${S.parts.map(p=>`<tr><td>${esc(p.nom)}</td><td>${esc(p.prenom)}</td><td><span class="tag y">${TL[p.tache]||p.tache}</span></td><td class="act"><button data-a="pedit" data-id="${p.id}">Modifier</button><button class="dng" data-a="pdel" data-id="${p.id}">Supprimer</button></td></tr>`).join('')}</table></div>`:'<div class="mut">Aucun participant.</div>'}</section>`},
+
+events(){const e=S.edit;
+const rows=S.events.map(v=>{const ids=[...(v.participantIds||[])],free=S.all.filter(p=>!ids.includes(p.id)),c=S.cost[v.id];
+return `<tr><td><b>${esc(v.description)}</b></td><td>${v.dateDebut} → ${v.dateFin}</td>
+<td>${ids.map(i=>`<span class="chip">${esc(pn(i))}</span>`).join('')||'<span class="mut">Aucun</span>'}
+<div class="inl"><select id="sel-${v.id}">${opts(free.map(p=>[p.id,p.prenom+' '+p.nom]),'',free.length?'Choisir un participant':'Aucun disponible')}</select><button data-a="addp" data-id="${v.id}">Ajouter</button></div></td>
+<td>${c!=null?`<b>${money(c)}</b><br>`:''}<button data-a="cost" data-id="${v.id}">${c!=null?'Recalculer':'Calculer'}</button></td>
+<td class="act"><button data-a="eedit" data-id="${v.id}">Modifier</button><button class="dng" data-a="edel" data-id="${v.id}">Supprimer</button></td></tr>`}).join('');
+return `<section class="card"><h2>${e?'Modifier l’événement':'Créer un événement'}</h2>
+<form data-f="ev" class="row">
+<label style="flex:2 1 240px">Description<input name="description" required value="${esc(e&&e.description)}"></label>
+<label>Date de début<input type="date" name="dateDebut" required value="${esc(e&&e.dateDebut)}"></label>
+<label>Date de fin<input type="date" name="dateFin" required value="${esc(e&&e.dateFin)}"></label>
+<div class="btns"><button class="pri">${e?'Enregistrer':'Créer'}</button>${e?'<button type="button" data-a="cancel">Annuler</button>':''}</div>
+</form></section>
+<section class="card"><h2>Événements (${S.events.length})</h2>
+${rows?`<div class="tw"><table><tr><th>Description</th><th>Période</th><th>Participants</th><th>Coût (logistique réservée)</th><th></th></tr>${rows}</table></div>`:'<div class="mut">Aucun événement.</div>'}</section>`},
+
+logistics(){const q=S.lq,ev=S.events.map(v=>[v.id,v.description]);
+return `<section class="card"><h2>Ajouter une logistique à un événement</h2>
+${ev.length?`<form data-f="log" class="row">
+<label>Événement<select name="eventId" required>${opts(ev,'','Choisir…')}</select></label>
+<label style="flex:2 1 200px">Description<input name="description" required></label>
+<label>Prix unitaire (DT)<input type="number" name="prixUnit" min="0" step="0.01" required></label>
+<label>Quantité<input type="number" name="quantite" min="1" step="1" value="1" required></label>
+<label class="chk"><input type="checkbox" name="reserve">Réservée</label>
+<div class="btns"><button class="pri">Créer</button></div>
+</form>`:'<div class="mut">Créez d’abord un événement (onglet Événements).</div>'}</section>
+<section class="card"><h2>Logistique (${S.logs.length})</h2>
+<form data-f="lsearch" class="row" style="margin-bottom:12px">
+<label>Événement<select name="eventId">${opts(ev,q.eventId,'Tous')}</select></label>
+<label>Réservation<select name="reserve">${opts([['true','Réservées'],['false','Non réservées']],q.reserve,'Toutes')}</select></label>
+<div class="btns"><button class="pri">Filtrer</button><button type="button" data-a="lreset">Réinitialiser</button></div>
+</form>
+${S.logs.length?`<div class="tw"><table><tr><th>Description</th><th>Événement</th><th>Réservée</th><th>Prix unitaire</th><th>Quantité</th><th>Total</th></tr>${S.logs.map(l=>`<tr><td>${esc(l.description)}</td><td>${esc(l.eventId?en(l.eventId):'—')}</td><td><span class="tag${l.reserve?' y':''}">${l.reserve?'Oui':'Non'}</span></td><td>${money(l.prixUnit)}</td><td>${l.quantite}</td><td>${money(l.prixUnit*l.quantite)}</td></tr>`).join('')}</table></div>`:'<div class="mut">Aucune logistique.</div>'}</section>`}
+};
+
+const render=()=>{$('#view').innerHTML=V[S.tab]()};
+async function refresh(){try{await L[S.tab]()}catch(e){toast(e.message,1)}render()}
+async function show(){
+  const t=location.hash.slice(1);
+  S.tab=['participants','events','logistics'].includes(t)?t:'participants';
+  document.body.dataset.tab=S.tab;
+  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.hash==='#'+S.tab));
+  S.edit=null;await refresh();
+}
+
+const run=async f=>{try{await f()}catch(e){toast(e.message,1)}};
+const save=(d,url,label)=>run(async()=>{const e=S.edit;await api(e?'PUT':'POST',e?url+'/'+e.id:url,d);toast(label+(e?' modifié.':' ajouté.'));S.edit=null;await refresh()});
+const edit=(list,id)=>{S.edit=list.find(x=>x.id===id);render();scrollTo({top:0,behavior:'smooth'})};
+const del=(url,msg)=>confirm(msg)&&run(async()=>{await api('DELETE',url);toast('Supprimé.');await refresh()});
+
+const F={
+  part:d=>save(d,'/participants','Participant'),
+  ev:d=>save(d,'/events','Événement'),
+  psearch:d=>{S.q=d;return refresh()},
+  lsearch:d=>{S.lq=d;return refresh()},
+  log:d=>run(async()=>{await api('POST',`/events/${d.eventId}/logistics`,{description:d.description,reserve:'reserve' in d,prixUnit:+d.prixUnit,quantite:+d.quantite});toast('Logistique créée.');await refresh()})
+};
+const A={
+  cancel:()=>{S.edit=null;render()},
+  preset:()=>{S.q={};return refresh()},
+  lreset:()=>{S.lq={};return refresh()},
+  pedit:id=>edit(S.parts,id),
+  eedit:id=>edit(S.events,id),
+  pdel:id=>del('/participants/'+id,'Supprimer ce participant ?'),
+  edel:id=>del('/events/'+id,'Supprimer cet événement ?'),
+  addp:id=>run(async()=>{const p=$('#sel-'+id).value;if(!p)return toast('Choisissez un participant.',1);await api('POST',`/events/${id}/participants/${p}`);toast('Participant ajouté à l’événement.');await refresh()}),
+  cost:id=>run(async()=>{S.cost[id]=(await api('GET',`/events/${id}/cost`)).cout;render()})
+};
+document.addEventListener('submit',e=>{const f=e.target.dataset.f;if(!f)return;e.preventDefault();F[f](Object.fromEntries(new FormData(e.target)))});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)A[b.dataset.a](b.dataset.id)});
+addEventListener('hashchange',show);
+show();
+</script>
+</body>
+</html>

@@ -6,6 +6,7 @@ import org.axonframework.eventhandling.EventHandler;
 import org.axonframework.queryhandling.QueryHandler;
 import org.springframework.stereotype.Component;
 import tn.esprit.events.participant.dto.ParticipantResponse;
+import tn.esprit.events.participant.dto.ParticipantListResponse;
 import tn.esprit.events.participant.entity.Participant;
 import tn.esprit.events.participant.event.ParticipantCreatedEvent;
 import tn.esprit.events.participant.event.ParticipantDeletedEvent;
@@ -51,8 +52,9 @@ public class ParticipantProjection {
     }
 
     @QueryHandler
-    public List<ParticipantResponse> handle(SearchParticipantsQuery q) {
-        return repository.search(q.nom(), q.prenom(), q.tache()).stream().map(this::toResponse).toList();
+    public ParticipantListResponse handle(SearchParticipantsQuery q) {
+        return new ParticipantListResponse(
+                repository.search(q.nom(), q.prenom(), q.tache()).stream().map(this::toResponse).toList());
     }
 
     private ParticipantResponse toResponse(Participant p) {
