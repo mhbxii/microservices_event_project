@@ -196,12 +196,26 @@ async function post(url, data) {
   if (!r.ok) throw new Error('Création des données de test impossible (' + r.status + ')');
   return r.json();
 }
+let idsChecked = false;   // cached ids are verified once per page load
+async function exists(url) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 3000);
+  try {
+    const r = await fetch(url, {signal: ctl.signal});
+    return r.status !== 404;   // only a real 404 means "gone"; any other answer or error keeps the id
+  } catch (e) { return true; }
+  finally { clearTimeout(timer); }
+}
 async function ensureData() {
+  if (ids.pid && ids.eid && !idsChecked) {
+    idsChecked = true;
+    if (!(await exists('/participants/' + ids.pid))) ids.pid = null;
+    if (!(await exists('/events/' + ids.eid))) ids.eid = null;
+  }
   if (ids.pid && ids.eid) return;
-  const p = await post('/participants', {nom: 'Demo', prenom: 'Resilience', tache: 'INVITE'});
-  const e = await post('/events', {description: 'Demo résilience', dateDebut: '2026-12-01', dateFin: '2026-12-02'});
-  ids = {pid: p.id, eid: e.id};
-  saveIds();
+  if (!ids.pid) { ids.pid = (await post('/participants', {nom: 'Demo', prenom: 'Resilience', tache: 'INVITE'})).id; saveIds(); }
+  if (!ids.eid) { ids.eid = (await post('/events', {description: 'Demo résilience', dateDebut: '2026-12-01', dateFin: '2026-12-02'})).id; saveIds(); }
+  idsChecked = true;
 }
 
 /* ---------- calls ---------- */
